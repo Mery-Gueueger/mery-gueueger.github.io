@@ -84,7 +84,9 @@ SONGS = [
                 ("eup", "eup", "Euphi", "ss/scream-and-shout-euphonium.pdf", "ss/scream-and-shout-euphonium.mp3"),
                 ("souh", "sou", "Sousi hoch", "ss/scream-and-shout-sousaphon.pdf", "ss/scream-and-shout-sousaphon-hoch.mp3", dict(split="top", sub="Eine Oktave höher, Ventile 1–3")),
                 ("sout", "sou", "Sousi tief", "ss/scream-and-shout-sousaphon.pdf", "ss/scream-and-shout-sousaphon-tief.mp3", dict(split="bottom", sub="Tiefe Lage, Ventile 1–3"))],
-         tutti="ss/scream-and-shout-tutti.mp3", drums="ss/scream-and-shout-drums-all.mp3", marks={}),
+         tutti="ss/scream-and-shout-tutti.mp3", drums="ss/scream-and-shout-drums-all.mp3", marks={},
+         # Gugge-Ablauf: Takt 1–4 (im 4. Takt ab Schlag 3 der Schrei «Bring the action!»), 4 Takte Schlagzeug, dann das ganze Lied
+         order=[(1, 4, 8, "Bring the action!"), ("S", 1), ("S", 2), ("S", 3), ("S", 4), (1, 999)], audio_id="sas2"),
 ]
 
 
@@ -97,20 +99,37 @@ def grace_abc(g, keysig, local):
 def reorder(model, order, kind, hold_last=False, pid=None, pickup=None):
     """Takte in neuer Reihenfolge; Haltebögen an den Schnittstellen lösen, dort Griffe neu setzen.
     order: Bereiche (von, bis) und Schlagzeug-Takte ("S", n): dort spielen die Bläser nicht.
-    pickup: {stimme: (takt, ab16tel)} – diese Stimme spielt im letzten Schlagzeug-Takt den Auftakt aus jenem Takt."""
+    pickup: {stimme: (takt, ab16tel)} – diese Stimme spielt im letzten Schlagzeug-Takt den Auftakt aus jenem Takt.
+    (von, bis, ab16tel, text): der letzte Takt des Bereichs endet nach ab16tel, danach Pause mit text darüber (z. B. Schrei)."""
     import copy
     fmap = WSLIDE if kind == "slide" else VALVE
-    src, names = [], []
+    src, names, cuts = [], [], {}
     for it in order:
         if it[0] == "S":
             src.append(None); names.append(f"S{it[1]}")
         else:
-            for i in range(it[0] - 1, it[1]):
+            for i in range(it[0] - 1, min(it[1], len(model["bars"]))):
                 src.append(i); names.append(i + 1)
+            if len(it) > 2:
+                cuts[len(src) - 1] = (it[2], it[3] if len(it) > 3 else "")
     bars = []
     for k, i in enumerate(src):
         if i is not None:
-            bars.append(copy.deepcopy(model["bars"][i])); continue
+            bar = copy.deepcopy(model["bars"][i])
+            if k in cuts:  # Takt nur bis ab16tel spielen, Rest Pause (mit Text)
+                cut, txt = cuts[k]; t = 0; ev = []
+                for e in bar["ev"]:
+                    if t >= cut: break
+                    if t + e["dur"] > cut:
+                        e["dur"] = cut - t; e.pop("wdur", None); e.pop("tupn", None)
+                    if e["t"] == "c" and t + e["dur"] >= cut:
+                        for n in e["notes"]: n["tie"] = False
+                    ev.append(e); t += e["dur"]
+                last_x = ev[-1]["x"] if ev else 0
+                ev.append(dict(t="r", dur=16 - cut, x=last_x + 1, txt=txt))
+                bar["ev"] = ev; bar["graces"] = [g for g in bar.get("graces", []) if g["x"] <= last_x]
+                bar["tot"] = 16
+            bars.append(bar); continue
         tpl = model["bars"][0]
         bar = {kk: copy.deepcopy(v) for kk, v in tpl.items() if kk not in ("ev", "graces")}
         bar["graces"] = []; bar["tot"] = 16
@@ -166,7 +185,7 @@ def part_abc(model, song, title, barnames=None):
                 pre = f"(3:2:{e['tupn']}" + pre
             wd = e.get("wdur", e["dur"])
             if e["t"] == "r":
-                toks.append(pre + "z" + dur_str(wd))
+                toks.append(pre + (f'"^{e["txt"]}"' if e.get("txt") else "") + "z" + dur_str(wd))
                 continue
             ps = [abc_pitch(n, bar["keysig"], local) for n in e["notes"]]
             ties = [bool(n.get("tie")) for n in e["notes"]]
