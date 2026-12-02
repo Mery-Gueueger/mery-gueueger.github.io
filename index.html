@@ -402,7 +402,7 @@ body.landplay .land-ctrl { display: flex; gap: 8px; position: fixed; right: max(
     <button class="tile sq" id="go-tuner"><div><b>Stimmgerät</b><span>Instrument stimmen über das Mikrofon</span></div><i>›</i></button>
     <button class="tile sq" id="go-theory"><div><b>Musiktheorie</b><span>Notenwerte, Pausen, Zeichen – mit Quiz</span></div><i>›</i></button>
   </div>
-  <p class="ver" id="ver">Version 114</p>
+  <p class="ver" id="ver">Version 115</p>
   <div class="card" id="lt" hidden>
     <div hidden>
     <b>Startlogo einstellen</b>
@@ -1044,17 +1044,29 @@ function bxNextIdx() {
   const k = BX.order.indexOf(BX.i) + 1;
   return k < BX.order.length ? BX.order[k] : BX.shuf ? -1 : BX.order[0];
 }
+// iPhone: Abspielen ist nur direkt nach einem Tipp erlaubt. Darum beim ersten Tipp sofort kurz Stille abspielen –
+// danach darf dasselbe Element auch nach dem Laden (Entschlüsseln) starten.
+function bxUnlock() {
+  if (BX.unlocked) return; BX.unlocked = true;
+  try { BX.el.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU="; const p = BX.el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
 async function bxPlayIdx(i) {
   if (!BX.list || !BX.list[i]) return;
+  bxUnlock();
   stopAll(); BX.i = i; const el = BX.el;
   if (!BX.urls[i]) { BX.loading = true; bxRender(); }
   try {
     const url = await bxUrl(i);
     if (BX.i !== i) return;
     el.src = url; el.load();
-    await el.play();
-    dlog("Musikbox spielt: " + BX.list[i].t);
-  } catch (e) { dlog("Musikbox abspielen: " + e); $("bx-s").textContent = e && e.name === "NotAllowedError" ? "Bitte auf Play tippen." : "Konnte nicht geladen werden – Internet prüfen."; }
+    // nicht auf play() warten: auf dem iPhone kommt die Antwort manchmal erst spät oder nie → Knopf blieb auf «…»
+    BX.loading = false;
+    const pr = el.play();
+    if (pr && pr.catch) pr.then(() => dlog("Musikbox spielt: " + BX.list[i].t)).catch(e => {
+      dlog("Musikbox abspielen: " + e); bxRender();
+      if (e && e.name === "NotAllowedError") $("bx-s").textContent = "Bitte auf Play tippen.";
+    });
+  } catch (e) { dlog("Musikbox abspielen: " + e); $("bx-s").textContent = "Konnte nicht geladen werden – Internet prüfen."; }
   BX.loading = false; bxRender(); bxMedia();
   const n = bxNextIdx(); if (n >= 0) bxUrl(n).catch(() => {});  // nächstes Lied vorbereiten
 }
@@ -1088,9 +1100,9 @@ $("bx-ord").onclick = () => { BX.shuf = false; store.set("bx-shuf", false); bxMa
 $("bx-shuf").onclick = () => { BX.shuf = true; store.set("bx-shuf", true); bxMakeOrder(); bxRender(); };
 $("bx-seek").addEventListener("input", () => { BX.drag = true; $("bx-c").textContent = bxFmt(+$("bx-seek").value); });
 $("bx-seek").addEventListener("change", () => { BX.el.currentTime = +$("bx-seek").value; BX.drag = false; });
-["play", "pause", "loadedmetadata", "durationchange"].forEach(ev => BX.el.addEventListener(ev, () => { if (!$("s-box").hidden) bxRender(); }));
+["play", "playing", "pause", "loadedmetadata", "durationchange"].forEach(ev => BX.el.addEventListener(ev, () => { if (!$("s-box").hidden) bxRender(); }));
 BX.el.addEventListener("timeupdate", () => { if (!$("s-box").hidden) bxUI(); });
-BX.el.addEventListener("ended", () => { dlog("Musikbox: Lied fertig → nächstes"); bxStep(1); });  // die 2 s Pause ist am Ende jeder Aufnahme schon drin
+BX.el.addEventListener("ended", () => { if (BX.el.src.startsWith("data:")) return; dlog("Musikbox: Lied fertig → nächstes"); bxStep(1); });  // die 2 s Pause ist am Ende jeder Aufnahme schon drin
 // Steuerung auf dem Sperrbildschirm
 function bxMedia() {
   if (!("mediaSession" in navigator) || !BX.list || !BX.list[BX.i]) return;
