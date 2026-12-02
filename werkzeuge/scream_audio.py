@@ -15,39 +15,39 @@ def ramp(y, fin=0.0, fout=0.0):
     return y
 rng = np.random.default_rng(11)
 def env(n, dec): return np.exp(-np.arange(n) / (dec * SR))
+# gleiches Schlagzeug wie bei Somewhere Only We Know (akustischer Klang), nur ohne Euphonium-Auftakt
 def kick(v=1.0):
-    n = smp(0.32); tt = np.arange(n) / SR; f = 48 + 90 * np.exp(-tt * 30)
-    return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.1) * 0.95 * v
-def clap(v=1.0):
-    n = smp(0.2); noise = rng.standard_normal(n); noise = np.convolve(noise, [1, -0.8], "same")
-    e = env(n, 0.05) * (1 + 0.6 * (np.arange(n) < smp(0.012)))
-    return noise * e * 0.34 * v
-def hat(v=1.0, dec=0.02):
-    n = smp(0.09); noise = rng.standard_normal(n); noise = noise - np.convolve(noise, np.ones(4) / 4, "same")
-    return noise * env(n, dec) * 0.17 * v
+    n = smp(0.35); tt = np.arange(n) / SR; f = 45 + 75 * np.exp(-tt * 28)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.11) * 0.9 * v
+def snare(v=1.0):
+    n = smp(0.22); tt = np.arange(n) / SR
+    noise = rng.standard_normal(n); noise = np.convolve(noise, [1, -0.85], "same")
+    return (noise * env(n, 0.06) * 0.32 + np.sin(2 * np.pi * 190 * tt) * env(n, 0.04) * 0.35) * v
+def hat(v=1.0):
+    n = smp(0.06); noise = rng.standard_normal(n); noise = noise - np.convolve(noise, np.ones(4) / 4, "same")
+    return noise * env(n, 0.015) * 0.16 * v
 def tom(f, v=1.0):
-    n = smp(0.28); tt = np.arange(n) / SR; ff = f * (1 + 0.3 * np.exp(-tt * 20))
-    return np.sin(2 * np.pi * np.cumsum(ff) / SR) * env(n, 0.11) * 0.6 * v
+    n = smp(0.3); tt = np.arange(n) / SR; ff = f * (1 + 0.3 * np.exp(-tt * 20))
+    return np.sin(2 * np.pi * np.cumsum(ff) / SR) * env(n, 0.12) * 0.6 * v
 def drums():
-    """4 Takte Tanz-Beat: Bassdrum auf jedem Schlag, Klatscher auf 2 und 4, Hi-Hat auf den Und;
-    im 4. Takt ein kurzer Wirbel auf den Toms und ein Klick auf jeden Schlag (Einsatz-Hilfe)."""
     s16 = BL / 16; y = np.zeros(smp(4 * BL) + smp(0.5))
     def put(sig, pos):
         a = smp(pos); y[a:a + len(sig)] += sig[:len(y) - a]
     for b in range(4):
         base = b * BL
-        for k in (0, 4, 8, 12): put(kick(1.6), base + k * s16)
+        kicks = [0, 7, 8, 10] + ([13] if b == 1 else [])
+        if b == 3: kicks = [0, 7, 8, 10]
+        for k in kicks: put(kick(1.7 if k in (0, 8) else 1.4), base + k * s16)
         for k in (4, 12):
-            if not (b == 3 and k == 12): put(clap(), base + k * s16)
-        for k in range(2, 16, 4):
-            if not (b == 3 and k >= 10): put(hat(1.0, 0.035), base + k * s16)
-        for k in range(0, 16, 4):
-            if not (b == 3 and k >= 10): put(hat(0.45), base + k * s16)
+            if not (b == 3 and k == 12): put(snare(), base + k * s16)
+        for k in range(0, 16, 2):
+            if not (b == 3 and k >= 11): put(hat(1.0 if k % 4 == 0 else 0.7), base + k * s16)
     base = 3 * BL
-    for k, f in zip((10, 11, 12, 13, 14, 15), (230, 200, 170, 140, 115, 95)): put(tom(f), base + k * s16)
+    for k, f in zip((11, 12, 13, 14, 15), (210, 180, 150, 120, 95)): put(tom(f), base + k * s16)
+    put(snare(0.8), base + 12 * s16)
     for k in range(4):  # Klick auf jeden Schlag im letzten Schlagzeug-Takt
         n = smp(0.05); tt = np.arange(n) / SR
-        put(np.sin(2 * np.pi * (1760 if k == 0 else 1320) * tt) * env(n, 0.012) * 0.5, base + k * BL / 4)
+        put(np.sin(2 * np.pi * (1760 if k == 0 else 1320) * tt) * env(n, 0.012) * 0.45, base + k * BL / 4)
     y = np.tanh(y[:smp(4 * BL)] * 1.1) / np.tanh(1.1)
     return np.stack([y, y], 1).astype(np.float32) * 0.9
 D = drums()
