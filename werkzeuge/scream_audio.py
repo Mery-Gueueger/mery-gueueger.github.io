@@ -67,13 +67,33 @@ def drums():
         put(np.sin(2 * np.pi * (1760 if k == 0 else 1320) * tt) * env(n, 0.012) * 0.45, base + k * BL / 4)
     y = np.tanh(y[:smp(4 * BL)] * 1.25) / np.tanh(1.25)
     return np.stack([y, y], 1).astype(np.float32) * 0.92
-D = drums()
+# Echte Schlagzeug-Aufnahme des Lieds statt Computer-Klang: Takte 33–35 (kräftigster Groove) und nochmals 33
+# als 4. Takt (ohne Übergang), dazu im 4. Takt ein Klick auf jeden Schlag.
+DR = load(SRC + "ss/scream-and-shout-drums-all.mp3")
+def real_drums():
+    xf = smp(0.006); bars = []
+    for b in (33, 34, 35, 33):
+        a = smp(t(b - 1)); seg = DR[a - xf:a + smp(BL) + xf].copy()
+        bars.append(seg)
+    n = smp(4 * BL); y = np.zeros((n + 2 * xf, 2), np.float32); w = np.linspace(0, 1, 2 * xf)[:, None]
+    for i, seg in enumerate(bars):  # mit kurzen Überblendungen aneinanderhängen
+        seg = seg.copy(); seg[:2 * xf] *= w; seg[-2 * xf:] *= w[::-1]
+        p = smp(i * BL); y[p:p + len(seg)] += seg[:len(y) - p]
+    y = y[xf:xf + n]
+    base = 3 * BL
+    for k in range(4):
+        m = smp(0.05); tt = np.arange(m) / SR
+        c = np.sin(2 * np.pi * (1760 if k == 0 else 1320) * tt) * env(m, 0.012) * 0.45
+        p = smp(base + k * BL / 4); y[p:p + m] += c[:, None]
+    return y
+D = real_drums()
+
 SH = load(SHOUT)
 rms = lambda y: float(np.sqrt(np.mean(y ** 2)) + 1e-9)
 def build(item):
     pid, src = item
     x = load(SRC + src)
-    gd = {"drums": 1.0, "tutti": 1.0}.get(pid, 0.7)
+    gd = {"drums": 1.0, "tutti": 1.0}.get(pid, 0.8)
     cut = t(3) + 2 * B
     A = ramp(x[:smp(cut)].copy(), 0, 0.02)
     gap = np.zeros((smp(2 * B), 2), np.float32)
