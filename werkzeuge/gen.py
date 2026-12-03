@@ -86,7 +86,7 @@ SONGS = [
                 ("sout", "sou", "Sousi tief", "ss/scream-and-shout-sousaphon.pdf", "ss/scream-and-shout-sousaphon-tief.mp3", dict(split="bottom", sub="Tiefe Lage, Ventile 1–3"))],
          tutti="ss/scream-and-shout-tutti.mp3", drums="ss/scream-and-shout-drums-all.mp3", marks={},
          # Gugge-Ablauf: Takt 1–4 (im 4. Takt ab Schlag 3 der Schrei «Bring the action!»), 4 Takte Schlagzeug, dann das ganze Lied
-         order=[(1, 4, 8, "Bring the action!"), ("S", 1), ("S", 2), ("S", 3), ("S", 4), (1, 999)], audio_id="sas7"),
+         order=[(1, 4, 8, "Bring the action!"), ("S", 1), ("S", 2), ("S", 3), ("S", 4), (1, 999)], audio_id="sas8"),
 ]
 
 
