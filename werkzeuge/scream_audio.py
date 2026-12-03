@@ -29,22 +29,44 @@ def hat(v=1.0):
 def tom(f, v=1.0):
     n = smp(0.3); tt = np.arange(n) / SR; ff = f * (1 + 0.3 * np.exp(-tt * 20))
     return np.sin(2 * np.pi * np.cumsum(ff) / SR) * env(n, 0.12) * 0.6 * v
+def crash(v=1.0):
+    n = smp(1.6); noise = rng.standard_normal(n); noise = noise - np.convolve(noise, np.ones(6) / 6, "same")
+    return noise * env(n, 0.45) * 0.22 * v
+def ohat(v=1.0):
+    n = smp(0.22); noise = rng.standard_normal(n); noise = noise - np.convolve(noise, np.ones(4) / 4, "same")
+    return noise * env(n, 0.08) * 0.14 * v
 def drums():
-    s16 = BL / 16; y = np.zeros(smp(4 * BL) + smp(0.5))
+    """4 Takte mit Druck: Takt 1 Crash + Groove mit 16tel-Hi-Hat und Geister-Schlägen, Takt 2 Groove mit Tom-Lauf
+    am Schluss, Takt 3 Crash + treibende Bassdrum mit offener Hi-Hat, Takt 4 Groove durchgehend (kein Übergang) + Klick."""
+    s16 = BL / 16; y = np.zeros(smp(4 * BL) + smp(2.0))
     def put(sig, pos):
         a = smp(pos); y[a:a + len(sig)] += sig[:len(y) - a]
+    K = {0: [0, 3, 6, 8, 11, 14], 1: [0, 3, 6, 8, 10], 2: [0, 3, 6, 8, 10, 11, 14], 3: [0, 3, 6, 8, 11, 14]}
     for b in range(4):
         base = b * BL
-        kicks = [0, 7, 8, 10] + ([13] if b == 1 else [])
-        for k in kicks: put(kick(1.7 if k in (0, 8) else 1.4), base + k * s16)
-        for k in (4, 12): put(snare(), base + k * s16)
-        for k in range(0, 16, 2): put(hat(1.0 if k % 4 == 0 else 0.7), base + k * s16)
-    base = 3 * BL  # kein Übergang (Wirbel) im letzten Takt, nur der Klick
-    for k in range(4):  # Klick auf jeden Schlag im letzten Schlagzeug-Takt
+        if b in (0, 2): put(crash(1.0), base)
+        for k in K[b]: put(kick(1.8 if k in (0, 8) else 1.45), base + k * s16)
+        for k in (4, 12):
+            if not (b == 1 and k == 12): put(snare(1.15), base + k * s16)
+        for k in (7, 10, 15):  # Geister-Schläge auf der Snare
+            if not (b == 1 and k >= 12): put(snare(0.28), base + k * s16)
+        if b == 2:
+            for k in (2, 6, 10, 14): put(ohat(1.0), base + k * s16)
+            for k in (0, 4, 8, 12): put(hat(0.8), base + k * s16)
+        else:
+            for k in range(16):
+                if b == 1 and k >= 12: break
+                put(hat(1.0 if k % 4 == 0 else 0.75 if k % 2 == 0 else 0.45), base + k * s16)
+    # Takt 2, letzter Schlag: kurzer Tom-Lauf in 16teln mit Bassdrum darunter
+    base = 1 * BL
+    for k, f in zip((12, 13, 14, 15), (220, 180, 140, 105)): put(tom(f, 1.1), base + k * s16)
+    put(snare(0.9), base + 12 * s16); put(kick(1.3), base + 15 * s16)
+    base = 3 * BL  # Takt 4: kein Übergang, nur der Klick auf jedem Schlag
+    for k in range(4):
         n = smp(0.05); tt = np.arange(n) / SR
         put(np.sin(2 * np.pi * (1760 if k == 0 else 1320) * tt) * env(n, 0.012) * 0.45, base + k * BL / 4)
-    y = np.tanh(y[:smp(4 * BL)] * 1.1) / np.tanh(1.1)
-    return np.stack([y, y], 1).astype(np.float32) * 0.9
+    y = np.tanh(y[:smp(4 * BL)] * 1.25) / np.tanh(1.25)
+    return np.stack([y, y], 1).astype(np.float32) * 0.92
 D = drums()
 SH = load(SHOUT)
 rms = lambda y: float(np.sqrt(np.mean(y ** 2)) + 1e-9)
