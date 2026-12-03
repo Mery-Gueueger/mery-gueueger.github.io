@@ -36,15 +36,10 @@ def drums():
     for b in range(4):
         base = b * BL
         kicks = [0, 7, 8, 10] + ([13] if b == 1 else [])
-        if b == 3: kicks = [0, 7, 8, 10]
         for k in kicks: put(kick(1.7 if k in (0, 8) else 1.4), base + k * s16)
-        for k in (4, 12):
-            if not (b == 3 and k == 12): put(snare(), base + k * s16)
-        for k in range(0, 16, 2):
-            if not (b == 3 and k >= 11): put(hat(1.0 if k % 4 == 0 else 0.7), base + k * s16)
-    base = 3 * BL
-    for k, f in zip((11, 12, 13, 14, 15), (210, 180, 150, 120, 95)): put(tom(f), base + k * s16)
-    put(snare(0.8), base + 12 * s16)
+        for k in (4, 12): put(snare(), base + k * s16)
+        for k in range(0, 16, 2): put(hat(1.0 if k % 4 == 0 else 0.7), base + k * s16)
+    base = 3 * BL  # kein Übergang (Wirbel) im letzten Takt, nur der Klick
     for k in range(4):  # Klick auf jeden Schlag im letzten Schlagzeug-Takt
         n = smp(0.05); tt = np.arange(n) / SR
         put(np.sin(2 * np.pi * (1760 if k == 0 else 1320) * tt) * env(n, 0.012) * 0.45, base + k * BL / 4)
