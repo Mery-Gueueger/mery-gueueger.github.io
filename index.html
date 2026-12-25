@@ -104,6 +104,8 @@ html.theme-fade, html.theme-fade * { transition: background-color .9s ease, colo
 .tm-it.einsatz .tag { color: var(--muted) }
 .tm-b .who { font-size: .85rem; margin-top: 6px; line-height: 1.45 }
 .tm-b .who span { color: var(--muted) }
+.tm-b .who b.car { display: inline; font-size: inherit; color: var(--fg) }
+.tm-b .anh { font-style: normal; font-weight: 700; color: var(--accent); white-space: nowrap }
 .tm-b .info { font-weight: 800; color: var(--accent); font-size: .9rem; margin-top: 4px }
 .tm-more { width: 100%; margin: 6px 0 14px }
 .tile.sq { min-height: 108px; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 14px 16px 12px; gap: 4px; min-width: 0 }
@@ -402,7 +404,7 @@ body.landplay .land-ctrl { display: flex; gap: 8px; position: fixed; right: max(
     <button class="tile sq" id="go-tuner"><div><b>Stimmgerät</b><span>Instrument stimmen über das Mikrofon</span></div><i>›</i></button>
     <button class="tile sq" id="go-theory"><div><b>Musiktheorie</b><span>Notenwerte, Pausen, Zeichen – mit Quiz</span></div><i>›</i></button>
   </div>
-  <p class="ver" id="ver">Version 120</p>
+  <p class="ver" id="ver">Version 121</p>
   <div class="card" id="lt" hidden>
     <div hidden>
     <b>Startlogo einstellen</b>
@@ -918,7 +920,7 @@ function tmTile() {
   if (!GUGGE.ok || !TM.data) { el.textContent = "Auftritte, Proben, Joker-Einsätze, Jahresprogramm"; return; }
   const today = tmToday(), all = TM.data.termine, on = d => all.filter(x => x.d <= d && (x.d2 || x.d) >= d);
   // bei Joker-Einsätzen die Eingeteilten klein darunter
-  const line = x => tmEsc(tmTime(x) + tmShort(x)) + (x.k === "einsatz" && x.leute && x.leute.length ? `<small>${x.chef ? "Chef: " + tmEsc(x.chef) + " · " : ""}${x.leute.map(tmEsc).join(", ")}</small>` : x.info ? `<small>${tmEsc(x.info)}</small>` : "");
+  const line = x => tmEsc(tmTime(x) + tmShort(x)) + (x.k === "einsatz" && x.leute && x.leute.length ? `<small>${x.chef ? "Chef: " + tmEsc(x.chef) + " · " : ""}${x.leute.map(tmEsc).join(", ")}</small>` : x.k === "auftritt" && (x.schm || x.car) ? `<small>${[x.schm ? "Schminken " + tmEsc(x.schm) : "", x.car ? "Car " + tmEsc(x.car) : ""].filter(Boolean).join(" · ")}</small>` : x.info ? `<small>${tmEsc(x.info)}</small>` : "");
   const list = (arr, n) => arr.slice(0, n).map(line).join("<br>") + (arr.length > n ? `<small>+ ${arr.length - n} weitere</small>` : "");
   const t = on(today);
   if (t.length) { bd.hidden = false; bd.textContent = "Heute"; el.innerHTML = list(t, 2); return; }
@@ -958,11 +960,11 @@ function tmRender() {
       : x.k === "verein" ? `<span class="tag">Verein</span><b>${tmEsc(x.t)}</b>${x.ort ? `<div class="sub">${tmEsc(x.ort)}</div>` : ""}`
       : x.k === "einsatz"
       ? `<span class="tag">Joker-Einsatz</span><b>${tmEsc(x.t)}</b><div class="sub">${tmEsc(x.ort)}</div><div class="who"><span>Chef:</span> ${tmEsc(x.chef)}<br><span>Eingeteilt:</span> ${(x.leute || []).map(tmEsc).join(", ")}</div>`
-      : `<span class="tag">Auftritt</span><b>${tmEsc(x.t)}</b><div class="sub">${[x.wer, x.ort].filter(Boolean).map(tmEsc).join(" · ")}</div>${x.info ? `<div class="info">${tmEsc(x.info)}</div>` : ""}`;
+      : `<span class="tag">Auftritt</span><b>${tmEsc(x.t)}</b><div class="sub">${[x.wer, x.ort].filter(Boolean).map(tmEsc).join(" · ")}</div>${x.schm || x.car ? `<div class="who">${x.schm ? `<span>Schminken:</span> ${tmEsc(x.schm)}` : ""}${x.schm && x.car ? "<br>" : ""}${x.car ? `<span>Car:</span> <b class="car">${tmEsc(x.car)}</b>` : ""}${x.anh ? ' <em class="anh">★ Anhänger ziehen wir</em>' : ""}</div>` : ""}${x.info ? `<div class="info">${tmEsc(x.info)}</div>` : ""}`;
     h += `<div class="tm-it ${x.k}${end(x) < today ? " past" : ""}">${tz ? `<div class="tm-z">${tz}</div>` : ""}<div class="tm-b">${body}</div></div>`;
   }
   box.innerHTML = h;
-  $("tm-hint").textContent = [TM.f === "alle" || TM.f === "probe" ? TM.data.abmelden : "", TM.f === "alle" || TM.f === "einsatz" ? TM.data.hinweis : ""].filter(Boolean).join(" ");
+  $("tm-hint").textContent = [TM.f === "alle" || TM.f === "auftritt" ? TM.data.car || "" : "", TM.f === "alle" || TM.f === "probe" ? TM.data.abmelden : "", TM.f === "alle" || TM.f === "einsatz" ? TM.data.hinweis : ""].filter(Boolean).join(" ");
 }
 document.querySelectorAll(".tm-filter button").forEach(b => b.onclick = () => { TM.f = b.dataset.f; tmRender(); });
 $("tm-past").onclick = () => { TM.past = !TM.past; tmRender(); };
