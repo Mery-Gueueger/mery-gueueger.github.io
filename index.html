@@ -82,6 +82,13 @@ html.theme-fade, html.theme-fade * { transition: background-color .9s ease, colo
 #tm-tile { display: block; white-space: pre-line }
 /* Termine */
 .tm-filter { margin: 4px 0 12px; gap: 6px }
+/* Heute: gross ganz oben */
+#tm-today { border: 3px solid var(--accent); border-radius: 18px; padding: 14px 16px 10px; margin: 0 0 16px; background: var(--card) }
+#tm-today h3 { margin: 0 0 8px; font-family: var(--f-display); font-weight: 900; font-size: 1.5rem; color: var(--accent) }
+#tm-today .tm-it { border: none; border-left: none; padding: 8px 0; margin: 0; background: none; border-top: 1px solid var(--line); border-radius: 0 }
+#tm-today .tm-it:first-of-type { border-top: none }
+#tm-today .tm-z { font-size: 1.5rem; width: 78px }
+#tm-today .tm-b > b { font-size: 1.3rem }
 .tm-filter button { font-size: .8rem; padding-inline: 2px; min-width: 0 }
 .tm-it.probe { border-left-color: var(--ok) }
 .tm-it.probe .tag { color: var(--ok) }
@@ -404,7 +411,7 @@ body.landplay .land-ctrl { display: flex; gap: 8px; position: fixed; right: max(
     <button class="tile sq" id="go-tuner"><div><b>Stimmgerät</b><span>Instrument stimmen über das Mikrofon</span></div><i>›</i></button>
     <button class="tile sq" id="go-theory"><div><b>Musiktheorie</b><span>Notenwerte, Pausen, Zeichen – mit Quiz</span></div><i>›</i></button>
   </div>
-  <p class="ver" id="ver">Version 121</p>
+  <p class="ver" id="ver">Version 122</p>
   <div class="card" id="lt" hidden>
     <div hidden>
     <b>Startlogo einstellen</b>
@@ -532,6 +539,7 @@ body.landplay .land-ctrl { display: flex; gap: 8px; position: fixed; right: max(
   </div>
   <p class="loading" id="tm-load"></p>
   <div id="tm-main" hidden>
+    <div id="tm-today" hidden></div>
     <div class="modes tm-filter" role="group" aria-label="Was zeigen">
       <button type="button" data-f="alle" aria-pressed="true">Alle</button>
       <button type="button" data-f="auftritt" aria-pressed="false">Auftritte</button>
@@ -931,6 +939,16 @@ function tmTile() {
   const d = tmDate(nx.d);
   el.textContent = `Nächster: ${TM_WT[d.getDay()]} ${d.getDate()}. ${TM_MON[d.getMonth()].slice(0, 3)}. · ${tmShort(nx)}`;
 }
+function tmCard(x) {
+  const d2 = x.d2 ? tmDate(x.d2) : null;
+    const tz = d2 ? `<small>bis ${TM_WT[d2.getDay()]} ${d2.getDate()}.${d2.getMonth() + 1}.</small>` : x.k === "verein" && !x.z ? "" : x.z && /^\d/.test(x.z) ? `${tmEsc(x.z.slice(0, 5))}${x.z.length > 5 ? `<small>${tmEsc(x.z.slice(5).replace(/^\s*·?\s*/, ""))}</small>` : ""}` : `<small>${tmEsc(x.z) || "Zeit offen"}</small>`;
+    const body = x.k === "probe" ? `<span class="tag">Probe</span><b>${tmEsc(x.info || "Probe")}</b><div class="sub">${tmEsc(x.ort)}</div>`
+      : x.k === "verein" ? `<span class="tag">Verein</span><b>${tmEsc(x.t)}</b>${x.ort ? `<div class="sub">${tmEsc(x.ort)}</div>` : ""}`
+      : x.k === "einsatz"
+      ? `<span class="tag">Joker-Einsatz</span><b>${tmEsc(x.t)}</b><div class="sub">${tmEsc(x.ort)}</div><div class="who"><span>Chef:</span> ${tmEsc(x.chef)}<br><span>Eingeteilt:</span> ${(x.leute || []).map(tmEsc).join(", ")}</div>`
+      : `<span class="tag">Auftritt</span><b>${tmEsc(x.t)}</b><div class="sub">${[x.wer, x.ort].filter(Boolean).map(tmEsc).join(" · ")}</div>${x.schm || x.car ? `<div class="who">${x.schm ? `<span>Schminken:</span> ${tmEsc(x.schm)}` : ""}${x.schm && x.car ? "<br>" : ""}${x.car ? `<span>Car:</span> <b class="car">${tmEsc(x.car)}</b>` : ""}${x.anh ? ' <em class="anh">★ Anhänger ziehen wir</em>' : ""}</div>` : ""}${x.info ? `<div class="info">${tmEsc(x.info)}</div>` : ""}`;
+  return { tz, body };
+}
 function tmRender() {
   const ok = GUGGE.ok;
   $("tm-lock").hidden = ok || GUGGE.busy;
@@ -954,16 +972,14 @@ function tmRender() {
       day = x.d; const rel = x.d === today ? "Heute" : x.d === tomorrow ? "Morgen" : "";
       h += `<div class="tm-day${x.d === today ? " today" : ""}" ${x.d === today ? 'id="tm-heute"' : ""}>${TM_WTL[d.getDay()]}, ${d.getDate()}. ${TM_MON[d.getMonth()]}${rel ? ` <em class="tm-badge">${rel}</em>` : ""}</div>`;
     }
-    const d2 = x.d2 ? tmDate(x.d2) : null;
-    const tz = d2 ? `<small>bis ${TM_WT[d2.getDay()]} ${d2.getDate()}.${d2.getMonth() + 1}.</small>` : x.k === "verein" && !x.z ? "" : x.z && /^\d/.test(x.z) ? `${tmEsc(x.z.slice(0, 5))}${x.z.length > 5 ? `<small>${tmEsc(x.z.slice(5).replace(/^\s*·?\s*/, ""))}</small>` : ""}` : `<small>${tmEsc(x.z) || "Zeit offen"}</small>`;
-    const body = x.k === "probe" ? `<span class="tag">Probe</span><b>${tmEsc(x.info || "Probe")}</b><div class="sub">${tmEsc(x.ort)}</div>`
-      : x.k === "verein" ? `<span class="tag">Verein</span><b>${tmEsc(x.t)}</b>${x.ort ? `<div class="sub">${tmEsc(x.ort)}</div>` : ""}`
-      : x.k === "einsatz"
-      ? `<span class="tag">Joker-Einsatz</span><b>${tmEsc(x.t)}</b><div class="sub">${tmEsc(x.ort)}</div><div class="who"><span>Chef:</span> ${tmEsc(x.chef)}<br><span>Eingeteilt:</span> ${(x.leute || []).map(tmEsc).join(", ")}</div>`
-      : `<span class="tag">Auftritt</span><b>${tmEsc(x.t)}</b><div class="sub">${[x.wer, x.ort].filter(Boolean).map(tmEsc).join(" · ")}</div>${x.schm || x.car ? `<div class="who">${x.schm ? `<span>Schminken:</span> ${tmEsc(x.schm)}` : ""}${x.schm && x.car ? "<br>" : ""}${x.car ? `<span>Car:</span> <b class="car">${tmEsc(x.car)}</b>` : ""}${x.anh ? ' <em class="anh">★ Anhänger ziehen wir</em>' : ""}</div>` : ""}${x.info ? `<div class="info">${tmEsc(x.info)}</div>` : ""}`;
+    const { tz, body } = tmCard(x);
     h += `<div class="tm-it ${x.k}${end(x) < today ? " past" : ""}">${tz ? `<div class="tm-z">${tz}</div>` : ""}<div class="tm-b">${body}</div></div>`;
   }
   box.innerHTML = h;
+  // heutige Termine gross oben (unabhängig vom Filter); ist heute nichts, bleibt der Platz leer
+  const tdy = TM.data.termine.filter(x => x.d <= today && end(x) >= today);
+  $("tm-today").hidden = !tdy.length;
+  $("tm-today").innerHTML = tdy.length ? "<h3>Heute</h3>" + tdy.map(x => { const c = tmCard(x); return `<div class="tm-it ${x.k}">${c.tz ? `<div class="tm-z">${c.tz}</div>` : ""}<div class="tm-b">${c.body}</div></div>`; }).join("") : "";
   $("tm-hint").textContent = [TM.f === "alle" || TM.f === "auftritt" ? TM.data.car || "" : "", TM.f === "alle" || TM.f === "probe" ? TM.data.abmelden : "", TM.f === "alle" || TM.f === "einsatz" ? TM.data.hinweis : ""].filter(Boolean).join(" ");
 }
 document.querySelectorAll(".tm-filter button").forEach(b => b.onclick = () => { TM.f = b.dataset.f; tmRender(); });
