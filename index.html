@@ -411,7 +411,7 @@ body.landplay .land-ctrl { display: flex; gap: 8px; position: fixed; right: max(
     <button class="tile sq" id="go-tuner"><div><b>Stimmgerät</b><span>Instrument stimmen über das Mikrofon</span></div><i>›</i></button>
     <button class="tile sq" id="go-theory"><div><b>Musiktheorie</b><span>Notenwerte, Pausen, Zeichen – mit Quiz</span></div><i>›</i></button>
   </div>
-  <p class="ver" id="ver">Version 122</p>
+  <p class="ver" id="ver">Version 123</p>
   <div class="card" id="lt" hidden>
     <div hidden>
     <b>Startlogo einstellen</b>
@@ -1717,11 +1717,16 @@ function stopAll(reset) {
 }
 $("stop").onclick = () => stopAll(true);
 $("tempo").oninput = () => { $("tempo-o").textContent = $("tempo").value + " %"; if (R.on) R.el.playbackRate = $("tempo").value / 100; };
+// Schleife geändert: immer beim (neuen) Anfang der Schleife beginnen – nicht an der Stelle, wo man zuletzt
+// angehalten hat (sonst startete es z. B. 10 Takte zu spät, wenn die alte Stelle zufällig in der Schleife lag)
+let lpLastA = null;
 ["loop", "lp-a", "lp-b"].forEach(id => $(id).addEventListener("change", () => {
-  const lr = loopRange(); if (!playing || !lr) return;
-  if (R.on) { const b = bOf(R.el.currentTime); if (b < lr[0] || b >= lr[1]) { R.el.currentTime = tOf(lr[0]); seek(lr[0]); } return; }
+  const lr = loopRange(); if (!lr) { lpLastA = null; return; }
+  const newStart = lr[0] !== lpLastA; lpLastA = lr[0];
+  if (!playing) { if (P.pos !== lr[0]) { P.pos = 0; seekUI(lr[0], true); if ($("play")) $("play").textContent = "▶ Abspielen"; } return; }  // P.pos = 0 → nächster Start mit Einzählen am Schleifenanfang
+  if (R.on) { const b = bOf(R.el.currentTime); if (newStart || b < lr[0] || b >= lr[1]) recGap(lr[0], 0); return; }
   if (!actx) return;
-  const pos = curPos(actx); if (pos < lr[0] || pos >= lr[1]) { seek(lr[0]); P.aPos = lr[0]; P.aT = actx.currentTime + 0.05; }
+  const pos = curPos(actx); if (newStart || pos < lr[0] || pos >= lr[1]) { seek(lr[0]); P.aPos = lr[0]; P.aT = actx.currentTime + 0.05; }
 }));
 // Ton für die Klicks direkt im Tipp starten (iPhone erlaubt ihn sonst nicht)
 function unlockAudio() { ctx(); }
